@@ -13,7 +13,11 @@
 
 #define MIN(x, y) ((x) < (y) ? (x) : (y))
 
-#define BUFFER_SIZE (1024 * 8 + 1)
+/* Power-of-two size so index wrap-around compiles to an AND instead of
+ * a division; usable capacity is BUFFER_SIZE - 1 bytes.
+ */
+#define BUFFER_SIZE (1024 * 16)
+#define BUFFER_MASK (BUFFER_SIZE - 1)
 
 struct rb {
 	char *gbuffer;
@@ -68,7 +72,7 @@ int write_rb(const char *data, int32_t size)
 		memcpy(grb->gbuffer + tail, data, size);
 		tail += size;
 		if (tail >= BUFFER_SIZE)
-			tail = tail % BUFFER_SIZE;
+			tail &= BUFFER_MASK;
 	}
 	atomic_set(&grb->wr_index, tail);
 	grb->aval_size = get_free_size(tail, head);
@@ -97,7 +101,7 @@ int read_rb(char *data, int32_t size)
 		memcpy(data, grb->gbuffer + head, read_bytes);
 		head += read_bytes;
 		if (head >= BUFFER_SIZE)
-			head = head % BUFFER_SIZE;
+			head &= BUFFER_MASK;
 	}
 	atomic_set(&grb->rd_index, head);
 	grb->aval_size = get_free_size(tail, head);
