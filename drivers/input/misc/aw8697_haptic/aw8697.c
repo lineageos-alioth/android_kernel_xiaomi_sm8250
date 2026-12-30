@@ -2410,9 +2410,6 @@ static int aw8697_rtp_trim_lra_calibration(struct aw8697 *aw8697)
 	if (fre_val == 1 || fre_val == 0)
 		theory_time = (aw8697->rtp_len / 48000) * 1000000; /*48K */
 
-	printk("microsecond:%ld  theory_time = %d\n", aw8697->microsecond,
-	       theory_time);
-
 	lra_rtim_code = aw8697_clock_OSC_trim_calibration(theory_time,
 							  aw8697->microsecond);
 	if (lra_rtim_code > 0) {
@@ -2620,8 +2617,6 @@ static void aw8697_rtp_work_routine(struct work_struct *work)
 		if (aw8697->is_custom_wave == 0) {
 			aw8697->rtp_file_num = aw8697->effect_id -
 					       aw8697->info.effect_id_boundary;
-			printk("%s: aw8697->rtp_file_num =%d\n", __func__,
-			       aw8697->rtp_file_num);
 			if (aw8697->rtp_file_num < 0)
 				aw8697->rtp_file_num = 0;
 			if (aw8697->rtp_file_num >
@@ -3494,7 +3489,6 @@ static int aw8697_haptic_f0_calibration(struct aw8697 *aw8697)
 			f0_cali_lra = (char)f0_cali_step + 32;
 		}
 		aw8697->f0_calib_data = (int)f0_cali_lra;
-		printk("%s f0_cali_lra=%d\n", __func__, (int)f0_cali_lra);
 
 		/* update cali step */
 		aw8697_i2c_write(aw8697, AW8697_REG_TRIM_LRA,
@@ -4247,9 +4241,8 @@ static int aw8697_parse_dt_common(struct device *dev, struct aw8697 *aw8697,
 	struct qti_hap_config *config = &aw8697->config;
 	struct device_node *child_node;
 	struct qti_hap_effect *effect;
-	int rc = 0, tmp, i = 0, j, m;
+	int rc = 0, tmp, i = 0, j;
 
-	printk("%s  %d enter\n", __func__, __LINE__);
 	aw8697->reset_gpio = of_get_named_gpio(np, "reset-gpio", 0);
 	if (aw8697->reset_gpio < 0) {
 		dev_err(dev,
@@ -4268,29 +4261,29 @@ static int aw8697_parse_dt_common(struct device *dev, struct aw8697 *aw8697,
 
 	val = of_property_read_u32(np, "vib_mode", &aw8697->info.mode);
 	if (val != 0)
-		printk("vib_mode not found\n");
+		dev_warn(dev, "vib_mode not found\n");
 	val = of_property_read_u32(np, "vib_f0_pre", &aw8697->info.f0_pre);
 	if (val != 0)
-		printk("vib_f0_pre not found\n");
+		dev_warn(dev, "vib_f0_pre not found\n");
 	val = of_property_read_u32(np, "vib_f0_cali_percen",
 				   &aw8697->info.f0_cali_percen);
 	if (val != 0)
-		printk("vib_f0_cali_percen not found\n");
+		dev_warn(dev, "vib_f0_cali_percen not found\n");
 
 	val = of_property_read_u32_array(np, "vib_rtp_time", rtp_time,
 					 ARRAY_SIZE(rtp_time));
 	if (val != 0)
-		printk("%s vib_rtp_time not found\n", __func__);
+		dev_warn(dev, "vib_rtp_time not found\n");
 	memcpy(aw8697->info.rtp_time, rtp_time, sizeof(rtp_time));
 
 	val = of_property_read_u32(np, "vib_effect_id_boundary",
 				   &aw8697->info.effect_id_boundary);
 	if (val != 0)
-		printk("%s vib_effect_id_boundary not found\n", __func__);
+		dev_warn(dev, "vib_effect_id_boundary not found\n");
 	val = of_property_read_u32(np, "vib_effect_max",
 				   &aw8697->info.effect_max);
 	if (val != 0)
-		printk("%s vib_effect_max not found\n", __func__);
+		dev_warn(dev, "vib_effect_max not found\n");
 
 	config->play_rate_us = HAP_PLAY_RATE_US_DEFAULT;
 	rc = of_property_read_u32(np, "qcom,play-rate-us", &tmp);
@@ -4311,38 +4304,24 @@ static int aw8697_parse_dt_common(struct device *dev, struct aw8697 *aw8697,
 		return -ENOMEM;
 
 	aw8697->effects_count = tmp;
-	printk("%s ---%d aw8697->effects_count=%d\n", __func__, __LINE__,
-	       aw8697->effects_count);
 	for_each_available_child_of_node (np, child_node) {
-		printk("%s  %d  i=%d\n", __func__, __LINE__, i);
 		effect = &aw8697->predefined[i++];
-		printk("%s  %d  i=%d\n", __func__, __LINE__, i);
 		rc = of_property_read_u32(child_node, "qcom,effect-id",
 					  &effect->id);
-		if (rc != 0) {
-			printk("%s Read qcom,effect-id failed\n", __func__);
-		}
-		printk(" 20190420_dt effect_id: %d\n", effect->id);
+		if (rc != 0)
+			dev_warn(dev, "Read qcom,effect-id failed\n");
 
-		printk("%s ---%d \n", __func__, __LINE__);
 		effect->vmax_mv = config->vmax_mv;
 		rc = of_property_read_u32(child_node, "qcom,wf-vmax-mv", &tmp);
 		if (rc != 0)
-			printk("%s  Read qcom,wf-vmax-mv failed !\n", __func__);
+			dev_warn(dev, "Read qcom,wf-vmax-mv failed\n");
 		else
 			effect->vmax_mv = tmp;
 
-		printk("%s ---%d effect->vmax_mv =%d \n", __func__, __LINE__,
-		       effect->vmax_mv);
 		rc = of_property_count_elems_of_size(
 			child_node, "qcom,wf-pattern", sizeof(u8));
-		if (rc < 0) {
-			printk("%s Count qcom,wf-pattern property failed !\n",
-			       __func__);
-		} else if (rc == 0) {
-			printk("%s qcom,wf-pattern has no data\n", __func__);
-		}
-		printk("%s ---%d \n", __func__, __LINE__);
+		if (rc < 0)
+			dev_warn(dev, "Count qcom,wf-pattern property failed\n");
 
 		effect->pattern_length = rc;
 		effect->pattern =
@@ -4352,30 +4331,21 @@ static int aw8697_parse_dt_common(struct device *dev, struct aw8697 *aw8697,
 		rc = of_property_read_u8_array(child_node, "qcom,wf-pattern",
 					       effect->pattern,
 					       effect->pattern_length);
-		if (rc < 0) {
-			printk("%s Read qcom,wf-pattern property failed !\n",
-			       __func__);
-		}
-		printk("%s %d effect->pattern_length=%d effect->pattern=%p\n",
-		       __func__, __LINE__, effect->pattern_length,
-		       effect->pattern);
+		if (rc < 0)
+			dev_warn(dev, "Read qcom,wf-pattern property failed\n");
 
 		effect->play_rate_us = config->play_rate_us;
 		rc = of_property_read_u32(child_node, "qcom,wf-play-rate-us",
 					  &tmp);
 		if (rc < 0)
-			printk("%s Read qcom,wf-play-rate-us failed !\n",
-			       __func__);
+			dev_warn(dev, "Read qcom,wf-play-rate-us failed\n");
 		else
 			effect->play_rate_us = tmp;
-		printk("%s ---%d effect->play_rate_us=%d \n", __func__,
-		       __LINE__, effect->play_rate_us);
 
 		rc = of_property_read_u32(child_node, "qcom,wf-repeat-count",
 					  &tmp);
 		if (rc < 0) {
-			printk("%s Read  qcom,wf-repeat-count failed !\n",
-			       __func__);
+			dev_warn(dev, "Read qcom,wf-repeat-count failed\n");
 		} else {
 			for (j = 0; j < ARRAY_SIZE(wf_repeat); j++)
 				if (tmp <= wf_repeat[j])
@@ -4384,13 +4354,10 @@ static int aw8697_parse_dt_common(struct device *dev, struct aw8697 *aw8697,
 			effect->wf_repeat_n = j;
 		}
 
-		printk("%s ---%d \n", __func__, __LINE__);
-
 		rc = of_property_read_u32(child_node, "qcom,wf-s-repeat-count",
 					  &tmp);
 		if (rc < 0) {
-			printk("%s Read  qcom,wf-s-repeat-count failed !\n",
-			       __func__);
+			dev_warn(dev, "Read qcom,wf-s-repeat-count failed\n");
 		} else {
 			for (j = 0; j < ARRAY_SIZE(wf_s_repeat); j++)
 				if (tmp <= wf_s_repeat[j])
@@ -4398,8 +4365,6 @@ static int aw8697_parse_dt_common(struct device *dev, struct aw8697 *aw8697,
 
 			effect->wf_s_repeat_n = j;
 		}
-
-		printk("%s ---%d \n", __func__, __LINE__);
 
 		effect->lra_auto_res_disable = of_property_read_bool(
 			child_node, "qcom,lra-auto-resonance-disable");
@@ -4410,55 +4375,19 @@ static int aw8697_parse_dt_common(struct device *dev, struct aw8697 *aw8697,
 			continue;
 
 		if (tmp > HAP_BRAKE_PATTERN_MAX) {
-			printk("%s wf-brake-pattern shouldn't be more than %d bytes\n",
-			       __func__, HAP_BRAKE_PATTERN_MAX);
+			dev_warn(dev,
+				 "wf-brake-pattern shouldn't be more than %d bytes\n",
+				 HAP_BRAKE_PATTERN_MAX);
 		}
 
 		rc = of_property_read_u8_array(child_node,
 					       "qcom,wf-brake-pattern",
 					       effect->brake, tmp);
-		if (rc < 0) {
-			printk("%s Failed to get wf-brake-pattern !\n",
-			       __func__);
-		}
+		if (rc < 0)
+			dev_warn(dev, "Failed to get wf-brake-pattern\n");
 
 		effect->brake_pattern_length = tmp;
 	}
-
-	for (j = 0; j < 175; j++)
-		aw_dev_info(aw8697->dev,
-			    " 20190420_dt aw8697->info.rtp_time[%d]: %d\n", j,
-			    aw8697->info.rtp_time[j]);
-
-	for (j = 0; j < i; j++) {
-		printk(" 20190420_dt       effect_id: %d\n",
-		       aw8697->predefined[j].id);
-		printk(" 20190420_dt       vmax: %d mv\n",
-		       aw8697->predefined[j].vmax_mv);
-		printk("20190420_dt        play_rate: %d us\n",
-		       aw8697->predefined[j].play_rate_us);
-		for (m = 0; m < aw8697->predefined[j].pattern_length; m++)
-			printk("20190420_dt     pattern[%d]: 0x%x\n", m,
-			       aw8697->predefined[j].pattern[m]);
-		for (m = 0; m < aw8697->predefined[j].brake_pattern_length; m++)
-			printk("20190420_dt     brake_pattern[%d]: 0x%x\n", m,
-			       aw8697->predefined[j].brake[m]);
-		printk("20190420_dt         brake_en: %d\n",
-		       aw8697->predefined[j].brake_en);
-		printk("20190420_dt        wf_repeat_n: %d\n",
-		       aw8697->predefined[j].wf_repeat_n);
-		printk("20190420_dt         wf_s_repeat_n: %d\n",
-		       aw8697->predefined[j].wf_s_repeat_n);
-		printk("20190420_dt         lra_auto_res_disable: %d\n",
-		       aw8697->predefined[j].lra_auto_res_disable);
-	}
-	printk(" 20190420_dt       aw8697->effects_count: %d\n",
-	       aw8697->effects_count);
-	printk(" 20190420_dt       aw8697->effect_id_boundary: %d\n",
-	       aw8697->info.effect_id_boundary);
-
-	printk(" 20190420_dt aw8697->effect_max: %d\n",
-	       aw8697->info.effect_max);
 
 	return 0;
 }
@@ -4471,7 +4400,6 @@ static int aw8697_parse_dt_attr(struct device *dev, struct aw8697 *aw8697,
 	unsigned int f0_trace_parameter[4];
 	unsigned int bemf_config[4];
 	unsigned int trig_config[15];
-	int i = 0, j;
 
 	aw_dev_info(aw8697->dev, "%s  %d enter\n", __func__, __LINE__);
 
@@ -4549,22 +4477,6 @@ static int aw8697_parse_dt_attr(struct device *dev, struct aw8697 *aw8697,
 		aw_dev_info(aw8697->dev, "%s vib_bst_vol_rtp not found\n",
 			    __func__);
 
-	aw_dev_info(aw8697->dev, " 20190420_dt aw8697->info.cont_drv_lvl: %d\n",
-		    aw8697->info.cont_drv_lvl);
-	aw_dev_info(aw8697->dev,
-		    " 20190420_dt aw8697->info.cont_drv_lvl_ov: %d\n",
-		    aw8697->info.cont_drv_lvl_ov);
-	for (i = 0; i < 3; i++)
-		for (j = 0; j < 5; j++)
-			printk(" 20190420_dt aw8697->info.trig_config_9x[%d][%d]: %d\n",
-			       i, j, aw8697->info.trig_config[i][j]);
-
-	printk(" 20190420_dt aw8697->info.bst_vol_default_9x: 0x%x\n",
-	       aw8697->info.bst_vol_default);
-	printk(" 20190420_dt aw8697->info.bst_vol_ram_9x: 0x%x\n",
-	       aw8697->info.bst_vol_ram);
-	printk(" 20190420_dt aw8697->info.bst_vol_rtp_9x: 0x%x\n",
-	       aw8697->info.bst_vol_rtp);
 	return 0;
 }
 
@@ -4740,8 +4652,6 @@ static int aw8697_haptics_upload_effect(struct input_dev *dev,
 	if (hrtimer_active(&aw8697->timer)) {
 		rem = hrtimer_get_remaining(&aw8697->timer);
 		time_us = ktime_to_us(rem);
-		printk("waiting for playing clear sequence: %lld us\n",
-		       time_us);
 		usleep_range(time_us, time_us + 100);
 	}
 	aw_pr_debug("%s: effect->type=0x%x,FF_CONSTANT=0x%x,FF_PERIODIC=0x%x\n",
@@ -5009,7 +4919,6 @@ static ssize_t aw8697_activate_test_store(struct device *dev,
 	struct aw8697 *aw8697 = dev_get_drvdata(dev);
 	unsigned int val = 0;
 	int rc = 0;
-	;
 
 	rc = kstrtouint(buf, 0, &val);
 	if (rc < 0)
@@ -5019,7 +4928,6 @@ static ssize_t aw8697_activate_test_store(struct device *dev,
 	aw_pr_debug("%s: aw8697->test_val=%d\n", __FUNCTION__, aw8697->test_val);
 
 	if (aw8697->test_val == 1) {
-		printk("%s  %d  \n", __func__, __LINE__);
 		aw8697->duration = 3000;
 
 		aw8697->state = 1;
@@ -5029,7 +4937,6 @@ static ssize_t aw8697_activate_test_store(struct device *dev,
 		queue_work(aw8697->work_queue, &aw8697->vibrator_work);
 	}
 	if (aw8697->test_val == 2) {
-		printk("%s  %d  \n", __func__, __LINE__);
 		mutex_lock(&aw8697->lock);
 		aw8697_haptic_set_wav_seq(aw8697, 0x00, 0x01);
 		aw8697_haptic_set_wav_seq(aw8697, 0x01, 0x01);
@@ -5094,15 +5001,14 @@ static int select_pin_ctl(struct aw8697 *aw8697, const char *name)
 			rc = pinctrl_select_state(aw8697->aw8697_pinctrl,
 						  aw8697->pinctrl_state[i]);
 			if (rc)
-				printk("cannot select '%s'\n", name);
-			else
-				printk("Selected '%s'\n", name);
+				dev_err(aw8697->dev, "cannot select '%s'\n",
+					name);
 			goto exit;
 		}
 	}
 
 	rc = -EINVAL;
-	printk("%s:'%s' not found\n", __func__, name);
+	dev_err(aw8697->dev, "'%s' not found\n", name);
 
 exit:
 	return rc;
@@ -5127,10 +5033,8 @@ static int aw8697_hw_reset(struct aw8697 *aw8697)
 	if (!aw8697->enable_pin_control) {
 		if (aw8697 && gpio_is_valid(aw8697->reset_gpio)) {
 			gpio_set_value_cansleep(aw8697->reset_gpio, 0);
-			printk("%s pull down1\n", __func__);
 			msleep(5);
 			gpio_set_value_cansleep(aw8697->reset_gpio, 1);
-			printk("%s pull up1\n", __func__);
 			msleep(5);
 		} else {
 			dev_err(aw8697->dev, "%s:  failed\n", __func__);
@@ -6682,7 +6586,6 @@ static int aw8697_i2c_probe(struct i2c_client *i2c,
 	/* aw8697 rst & int */
 	if (np) {
 		ret = aw8697_parse_dt_common(&i2c->dev, aw8697, np);
-		printk("%s ---%d \n", __func__, __LINE__);
 		if (ret) {
 			dev_err(&i2c->dev,
 				"%s: failed to parse common device tree node\n",
@@ -6698,11 +6601,10 @@ static int aw8697_i2c_probe(struct i2c_client *i2c,
 	aw8697->aw8697_pinctrl = devm_pinctrl_get(&i2c->dev);
 	if (IS_ERR(aw8697->aw8697_pinctrl)) {
 		if (PTR_ERR(aw8697->aw8697_pinctrl) == -EPROBE_DEFER) {
-			printk("pinctrl not ready\n");
 			rc = -EPROBE_DEFER;
 			return rc;
 		}
-		printk("Target does not use pinctrl\n");
+		dev_err(&i2c->dev, "target does not use pinctrl\n");
 		aw8697->aw8697_pinctrl = NULL;
 		rc = -EINVAL;
 		return rc;
@@ -6712,17 +6614,15 @@ static int aw8697_i2c_probe(struct i2c_client *i2c,
 		struct pinctrl_state *state =
 			pinctrl_lookup_state(aw8697->aw8697_pinctrl, n);
 		if (IS_ERR(state)) {
-			printk("cannot find '%s'\n", n);
+			dev_err(&i2c->dev, "cannot find '%s'\n", n);
 			rc = -EINVAL;
 			//goto exit;
 		}
-		printk("found pin control %s\n", n);
 		aw8697->pinctrl_state[i] = state;
 		aw8697->enable_pin_control = 1;
 		aw8697_set_interrupt(aw8697);
 	}
 #endif
-	printk("%s ---%d \n", __func__, __LINE__);
 	if (!aw8697->enable_pin_control) {
 		if (gpio_is_valid(aw8697->reset_gpio)) {
 			ret = devm_gpio_request_one(&i2c->dev,
