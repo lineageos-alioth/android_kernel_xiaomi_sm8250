@@ -3583,10 +3583,6 @@ static ssize_t aw8697_file_read(struct file *filp, char *buff, size_t len,
 						&reg_val);
 				pbuff[i] = reg_val;
 			}
-			for (i = 0; i < len; i++) {
-				dev_info(aw8697->dev, "%s: pbuff[%d]=0x%02x\n",
-					 __func__, i, pbuff[i]);
-			}
 			ret = copy_to_user(buff, pbuff, len);
 			if (ret) {
 				dev_err(aw8697->dev, "%s: copy to user fail\n",
@@ -3628,11 +3624,6 @@ static ssize_t aw8697_file_write(struct file *filp, const char *buff,
 		return len;
 	}
 
-	for (i = 0; i < len; i++) {
-		dev_info(aw8697->dev, "%s: pbuff[%d]=0x%02x\n", __func__, i,
-			 pbuff[i]);
-	}
-
 	mutex_lock(&aw8697->lock);
 
 	aw8697->fileops.cmd = pbuff[0];
@@ -3648,13 +3639,9 @@ static ssize_t aw8697_file_write(struct file *filp, const char *buff,
 		break;
 	case AW8697_HAPTIC_CMD_WRITE_REG:
 		if (len > 2) {
-			for (i = 0; i < len - 2; i++) {
-				dev_info(aw8697->dev,
-					 "%s: write reg0x%02x=0x%02x\n",
-					 __func__, pbuff[1] + i, pbuff[i + 2]);
+			for (i = 0; i < len - 2; i++)
 				aw8697_i2c_write(aw8697, pbuff[1] + i,
 						 pbuff[2 + i]);
-			}
 		} else {
 			dev_err(aw8697->dev, "%s: write cmd len %zu err\n",
 				__func__, len);
