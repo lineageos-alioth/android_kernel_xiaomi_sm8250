@@ -346,16 +346,21 @@ static int aw8697_i2c_write_bits(struct aw8697 *aw8697, unsigned char reg_addr,
 	return 0;
 }
 
+#define AW8697_I2C_STACK_MAX 256
+
 static int aw8697_i2c_writes(struct aw8697 *aw8697, unsigned char reg_addr,
 			     unsigned char *buf, unsigned int len)
 {
-	int ret = -1;
-	unsigned char *data;
+	int ret;
+	unsigned char stack_buf[AW8697_I2C_STACK_MAX + 1];
+	unsigned char *data = stack_buf;
 
-	data = kmalloc(len + 1, GFP_KERNEL);
-	if (data == NULL) {
-		aw_pr_err("%s: can not allocate memory\n", __func__);
-		return -ENOMEM;
+	if (len > AW8697_I2C_STACK_MAX) {
+		data = kmalloc(len + 1, GFP_KERNEL);
+		if (data == NULL) {
+			aw_pr_err("%s: can not allocate memory\n", __func__);
+			return -ENOMEM;
+		}
 	}
 
 	data[0] = reg_addr;
@@ -366,7 +371,8 @@ static int aw8697_i2c_writes(struct aw8697 *aw8697, unsigned char reg_addr,
 		aw_pr_err("%s: i2c master send error\n", __func__);
 	}
 
-	kfree(data);
+	if (data != stack_buf)
+		kfree(data);
 
 	return ret;
 }
