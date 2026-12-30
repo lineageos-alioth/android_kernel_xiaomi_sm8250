@@ -303,7 +303,8 @@ static int aw8697_i2c_write(struct aw8697 *aw8697, unsigned char reg_addr,
 			break;
 		}
 		cnt++;
-		msleep(AW_I2C_RETRY_DELAY);
+		if (cnt < AW_I2C_RETRIES)
+			msleep(AW_I2C_RETRY_DELAY);
 	}
 
 	return ret;
@@ -325,7 +326,8 @@ static int aw8697_i2c_read(struct aw8697 *aw8697, unsigned char reg_addr,
 			break;
 		}
 		cnt++;
-		msleep(AW_I2C_RETRY_DELAY);
+		if (cnt < AW_I2C_RETRIES)
+			msleep(AW_I2C_RETRY_DELAY);
 	}
 
 	return ret;
