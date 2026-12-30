@@ -3609,7 +3609,6 @@ static ssize_t aw8697_file_write(struct file *filp, const char *buff,
 				 size_t len, loff_t *off)
 {
 	struct aw8697 *aw8697 = (struct aw8697 *)filp->private_data;
-	int i = 0;
 	int ret = 0;
 	unsigned char *pbuff = NULL;
 	aw_pr_info("%s enter\n", __func__);
@@ -3639,9 +3638,12 @@ static ssize_t aw8697_file_write(struct file *filp, const char *buff,
 		break;
 	case AW8697_HAPTIC_CMD_WRITE_REG:
 		if (len > 2) {
-			for (i = 0; i < len - 2; i++)
-				aw8697_i2c_write(aw8697, pbuff[1] + i,
-						 pbuff[2 + i]);
+			ret = aw8697_i2c_writes(aw8697, pbuff[1], &pbuff[2],
+						len - 2);
+			if (ret < 0)
+				dev_err(aw8697->dev,
+					"%s: register write failed\n",
+					__func__);
 		} else {
 			dev_err(aw8697->dev, "%s: write cmd len %zu err\n",
 				__func__, len);
