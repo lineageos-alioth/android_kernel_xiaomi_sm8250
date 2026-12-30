@@ -1056,7 +1056,11 @@ static int aw8697_haptic_stop_delay(struct aw8697 *aw8697)
 		if ((reg_val & 0x0f) == 0x00) {
 			return 0;
 		}
-		msleep(2);
+		/* msleep(2) rounds up to two jiffies (8 ms at HZ=250),
+		 * stretching the 100-iteration wait to ~800 ms; poll at
+		 * the intended 2 ms granularity instead.
+		 */
+		usleep_range(2000, 2500);
 		aw_pr_debug("%s wait for standby, reg glb_state=0x%02x\n",
 			 __func__, reg_val);
 	}
